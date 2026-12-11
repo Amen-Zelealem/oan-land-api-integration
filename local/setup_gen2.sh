@@ -21,6 +21,8 @@ db_password=$(keep LAND_SVC_ODOO_PGPASSWORD)
 nrlais_key=$(keep LAND_SVC_NRLAIS_API_KEY)
 lookup_key=$(keep LAND_SVC_LOOKUP_API_KEY)
 nrlais_url=$(value LAND_SVC_NRLAIS_BASE_URL)
+max_attempts=$(value LAND_SVC_MAX_ATTEMPTS)
+http_retries=$(value LAND_SVC_HTTP_RETRIES)
 kid=$(value LAND_SVC_PARTNER_SIGNING_KID)
 pem=$(value LAND_SVC_PARTNER_SIGNING_PRIVATE_KEY_PEM)
 if [ -z "$pem" ]; then
@@ -51,6 +53,9 @@ LAND_SVC_APPROVER_TOKEN_URL=http://keycloak:8080/realms/farmer/protocol/openid-c
 LAND_SVC_APPROVER_CLIENT_ID=nrlais-approver
 LAND_SVC_APPROVER_CLIENT_SECRET=$approver_secret
 LAND_SVC_LOOKUP_API_KEY=$lookup_key
+# tries per land before it is given up as 'dead', and quick tries of each NRLAIS call
+LAND_SVC_MAX_ATTEMPTS=${max_attempts:-4}
+LAND_SVC_HTTP_RETRIES=${http_retries:-3}
 # local pace: look for work every 2 minutes, retry a waiting farmer after 1
 LAND_SVC_ENQUEUE_SCHEDULE_SECONDS=120
 LAND_SVC_APPROVALS_SCHEDULE_SECONDS=20

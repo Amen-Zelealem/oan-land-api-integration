@@ -76,6 +76,11 @@ The registry takes exactly one record per message and turns it into one change r
 
 The earlier format (`header.signature` and `message.payload`) is refused by the registry.
 
+Lands of a farmer form that is still draft or awaiting approval are looked up too, when they
+have a land ID, size and unit. The registry saves those values on the form and answers with
+`intake-form:<submission id>`: there is no change request to wait for. Deploy this service
+before a registry that lists such lands.
+
 To test locally, `local/test_lands.sql` adds lands that match the mock's `TEST-*` parcels.
 
 ## Failure ledger

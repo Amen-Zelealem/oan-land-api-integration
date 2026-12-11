@@ -47,7 +47,8 @@ def enqueue(conn, items):
     Rows already pending/claimed/invalid/dead are left alone - re-running
     enqueue must never reset a backoff or resurrect a row the operator
     deliberately left invalid (use requeue() for that). A row in state 'valid'
-    IS revived, because the only way Odoo hands us that land_id again is a new
+    or 'skipped' (its land had gone, e.g. with a rejected form) IS revived, because
+    the only way Odoo hands us that land_id again is a new
     unprocessed land record carrying it.
     """
     if not items:
@@ -66,18 +67,18 @@ def enqueue(conn, items):
                 -- rows backfill on the next enqueue
                 woreda = COALESCE(EXCLUDED.woreda, land_lookup_queue.woreda),
                 priority = LEAST(land_lookup_queue.priority, EXCLUDED.priority),
-                -- only a 'valid' row is revived: Odoo handing us that land_id
+                -- only a 'valid' or 'skipped' row is revived: Odoo handing us that land_id
                 -- again means a new unprocessed record carries it. Everything
                 -- else keeps its state, attempts, backoff and updated_at, so a
                 -- re-enqueue never disturbs in-flight work or the throughput
                 -- figures.
-                state = CASE WHEN land_lookup_queue.state = 'valid'
+                state = CASE WHEN land_lookup_queue.state IN ('valid', 'skipped')
                              THEN 'pending' ELSE land_lookup_queue.state END,
-                attempts = CASE WHEN land_lookup_queue.state = 'valid'
+                attempts = CASE WHEN land_lookup_queue.state IN ('valid', 'skipped')
                                 THEN 0 ELSE land_lookup_queue.attempts END,
-                available_at = CASE WHEN land_lookup_queue.state = 'valid'
+                available_at = CASE WHEN land_lookup_queue.state IN ('valid', 'skipped')
                                     THEN EXCLUDED.available_at ELSE land_lookup_queue.available_at END,
-                updated_at = CASE WHEN land_lookup_queue.state = 'valid'
+                updated_at = CASE WHEN land_lookup_queue.state IN ('valid', 'skipped')
                                   THEN EXCLUDED.updated_at ELSE land_lookup_queue.updated_at END
             """,
             [(land_id, priority, woreda, now, now) for land_id, priority, woreda in items],

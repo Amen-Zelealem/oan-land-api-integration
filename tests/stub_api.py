@@ -2,7 +2,8 @@
 
 It also plays the Gen2 registry: a change request posted to the Partner API is
 applied to odoo_test once its AWE task is approved. /__registry?answer=pending|
-refuse|fault makes the Partner API answer with that error; ?decision=REJECTED
+refuse|fault|approved makes the Partner API answer with that error; answer=form
+saves the message on a form instead, with no change request; ?decision=REJECTED
 makes an officer turn the next change requests down.
 """
 import json, sys, threading, uuid
@@ -22,7 +23,8 @@ NO_GEOM = {"upid": "U-NOGEOM", "parcelArea": 2.0, "landUse": "Grazing", "rights"
 STATE = {"boom_calls": 0, "boom_recovers_after": 99, "flaky_calls": 0}
 REGISTRY = {"answer": "", "decision": "", "change_requests": {}}
 ERRORS = {"pending": ("REQ-VAL-000", "A pending change request already exists for this record"),
-          "refuse": ("REQ-VAL-000", "invalid field"), "fault": ("SYS-ERR-001", "bad signature")}
+          "refuse": ("REQ-VAL-000", "invalid field"), "fault": ("SYS-ERR-001", "bad signature"),
+          "approved": ("REQ-VAL-000", "these lands were just approved; send it again later")}
 LOCK = threading.Lock()
 
 
@@ -116,7 +118,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"access_token": "t", "expires_in": 300})
         body = json.loads(raw)
         if path == "/partner/ingest_data":
-            if REGISTRY["answer"]:
+            if REGISTRY["answer"] in ERRORS:
                 code, message = ERRORS[REGISTRY["answer"]]
                 return self.send(200, {"response_header": {
                     "response_status": "ERROR", "response_error_code": code,
@@ -135,6 +137,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"response_header": {
                     "response_status": "ERROR", "response_error_code": "REQ-VAL-000",
                     "response_error_message": problem}})
+            if REGISTRY["answer"] == "form":
+                return self.answer({"correlation_id": f"intake-form:{uuid.uuid4()}"})
             key = str(uuid.uuid4())
             REGISTRY["change_requests"][key] = {
                 "approval_status": REGISTRY["decision"] or "PENDING",

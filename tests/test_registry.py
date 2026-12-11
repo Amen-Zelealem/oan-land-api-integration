@@ -76,7 +76,24 @@ assert "officer_rejected" in {r["reason_code"] for r in q(
     "land_api_service_db", "SELECT reason_code FROM land_lookup_open_failures")}
 print("OK  rejected, and enqueue leaves it alone")
 
+print("--- a land on a form awaiting approval is saved there ---")
+fresh()
+stub("__registry?answer=form")
+cli("run", "--limit", "100", settle=False)
+rows = queue()
+assert rows["U-DIRECT"]["state"] == "valid" and rows["A-MISSING"]["state"] == "invalid", rows
+assert q("land_api_service_db", "SELECT 1 FROM land_change_request") == []
+print("OK  done at once, with no change request to follow")
+
+print("--- a land that went away and came back is looked up again ---")
+q("land_api_service_db", "UPDATE land_lookup_queue SET state = 'skipped' WHERE land_id = 'U-DIRECT' RETURNING id",
+  commit=True)
+cli("enqueue")
+assert queue()["U-DIRECT"]["state"] == "pending"
+print("OK  skipped -> pending")
+
 for answer, state, reason in (("pending", "pending", "deferred"),
+                              ("approved", "pending", "deferred"),
                               ("refuse", "rejected", "registry_rejected"),
                               ("fault", "dead", "write_error")):
     print(f"--- Partner API answers: {answer} ---")
@@ -85,7 +102,7 @@ for answer, state, reason in (("pending", "pending", "deferred"),
     cli("run", "--limit", "100")
     row = queue()["U-DIRECT"]
     assert row["state"] == state and row["error_kind"] == reason, row
-    assert answer != "pending" or row["attempts"] == 0, "a deferral must not spend an attempt"
+    assert reason != "deferred" or row["attempts"] == 0, "a deferral must not spend an attempt"
     print(f"OK  {answer} -> {state} ({reason})")
 stub("__registry")
 

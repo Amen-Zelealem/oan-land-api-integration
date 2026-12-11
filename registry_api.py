@@ -32,8 +32,18 @@ class PendingChange(Refused):
     """The farmer already has an open change request on this section."""
 
 
-# The registry allows one open change request per farmer and section.
-_PENDING_MARKERS = ("pending change request already exists", "earlier pending change request")
+# The registry allows one open change request per farmer and section. And a form approved a moment
+# ago is not in the register yet.
+_PENDING_MARKERS = ("pending change request already exists", "earlier pending change request",
+                    "send it again later")
+
+# Lands of a form that is draft or awaiting approval are saved on the form: the registry answers
+# with its id after this, and there is no change request to follow.
+_FORM_PREFIX = "intake-form:"
+
+
+def saved_on_form(change_request_id):
+    return change_request_id.startswith(_FORM_PREFIX)
 
 
 def _request(method, url, timeout=60, **kwargs):
@@ -93,7 +103,7 @@ def signed_envelope(config, message):
 
 
 def send_land_update(config, section_id, farmer_id, rows):
-    """Post one farmer's land changes. Returns the change request id."""
+    """Post one farmer's land changes. Returns the change request id (see saved_on_form)."""
     # DCI-shaped: the registry takes exactly one record per message
     record = {"farmer_internal_record_id": farmer_id, "section_id": section_id, "rows": rows}
     message = {"search_response": [{"data": {

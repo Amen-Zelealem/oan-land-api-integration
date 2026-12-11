@@ -89,6 +89,8 @@ def _settle_write(ctrl, config, row, records, change_requests, errors):
     """
     land_id = row["land_id"]
     for change_request_id, record_ids in change_requests:
+        if registry_api.saved_on_form(change_request_id):
+            continue
         store.record_change_request(ctrl, change_request_id, row["id"], record_ids)
 
     accepted = [record for record in records if record["id"] not in errors]
@@ -129,8 +131,8 @@ def _settle_write(ctrl, config, row, records, change_requests, errors):
 def _apply_found(ctrl, config, mapping, row, records, result):
     land_id = row["land_id"]
     land_fields, _, warnings = parcel_map.build_writes(result.parcel, mapping)
-    outcome, records = _settle_write(ctrl, config, row, records,
-                                     *odoo.write_valid(config, mapping, records, land_fields))
+    change_requests, errors = odoo.write_valid(config, mapping, records, land_fields)
+    outcome, records = _settle_write(ctrl, config, row, records, change_requests, errors)
     if outcome:
         return outcome
 
@@ -146,8 +148,9 @@ def _apply_found(ctrl, config, mapping, row, records, result):
     else:
         store.resolve_failures(ctrl, record_ids)
 
-    # 'valid' once the registry approves the change requests (approvals.py)
-    store.finish(ctrl, row["id"], "awaiting", matched_by=result.matched_by,
+    # 'valid' once the registry approves the change requests (approvals.py); at once without any
+    on_forms = all(registry_api.saved_on_form(i) for i, _ in change_requests)
+    store.finish(ctrl, row["id"], "valid" if on_forms else "awaiting", matched_by=result.matched_by,
                  record_count=len(records))
     return {
         "land_id": land_id, "outcome": "valid", "records": len(records),

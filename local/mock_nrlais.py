@@ -30,6 +30,11 @@ BY_UPID = {  # geometry in WGS84 degrees
         "))", ")), " + square(362300, 686000, 120, 146)[len("POLYGON"):] + ")").replace("((", "(((", 1)),
     "TEST-NOGEOM-04": parcel("TEST-NOGEOM-04", 4100, "Wetland", None),
     "TEST-SHARED-05": parcel("TEST-SHARED-05", 9600, "Grazing", square(37.757, 6.212, 0.00088, 0.00088)),
+    # lands on the demo forms that are not approved yet
+    "PIPE-LAND-1": parcel("PIPE-LAND-1", 12500, "Annual Crop", square(37.77, 6.22, 0.00101, 0.00101)),
+    "PIP2-LAND-1": parcel("PIP2-LAND-1", 12500, "Grazing", square(37.772, 6.22, 0.00101, 0.00101)),
+    "LINK-LAND-1": parcel("LINK-LAND-1", 12500, "Forest", square(37.774, 6.22, 0.00101, 0.00101)),
+    "DCI-LAND-1": parcel("DCI-LAND-1", 12500, "Annual Crop", square(37.776, 6.22, 0.00101, 0.00101)),
     "TEST-RETRY-08": parcel("TEST-RETRY-08", 5500, "Residential", square(37.76, 6.215, 0.00067, 0.00067)),
 }
 BY_ADJUDICATION = {  # 404 as a UPID, found on the second request
