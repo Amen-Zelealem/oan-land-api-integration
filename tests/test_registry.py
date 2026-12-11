@@ -40,9 +40,10 @@ def queue():
 config = get_config()
 
 print("--- messages are signed the way the registry verifies them ---")
-message = {"payload": {"rows": [{"b": 1, "a": "ä"}]}}
-header = registry_api.signed_envelope(config, message)["header"]
-claims = jwt.decode(header["signature"], SIGNING_KEY.public_key(), algorithms=["RS256"])
+message = {"search_response": [{"data": {"reg_records": [{"rows": [{"b": 1, "a": "ä"}]}]}}]}
+envelope = registry_api.signed_envelope(config, message)
+header = envelope["header"]
+claims = jwt.decode(envelope["signature"], SIGNING_KEY.public_key(), algorithms=["RS256"])
 canonical = json.dumps(message, sort_keys=True, separators=(",", ":"), allow_nan=False)
 assert claims["body_sha256"] == hashlib.sha256(canonical.encode()).hexdigest()
 assert claims["iss"] == header["sender_id"] and claims["message_id"] == header["message_id"]

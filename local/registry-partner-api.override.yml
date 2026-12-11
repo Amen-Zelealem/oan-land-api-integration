@@ -3,6 +3,7 @@
 # nobody can ever approve it. These are the settings its Celery worker already has.
 services:
   farmer-registry-partner-api:
+    image: farmer-upstream-trial/partner-api:rc544-coss-dci  # registry-partner-api.Dockerfile
     environment:
       REGISTRY_PARTNER_API_AWE_ENABLED: "true"
       REGISTRY_PARTNER_API_AWE_BASE_URL: http://awe:8000

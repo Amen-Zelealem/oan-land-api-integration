@@ -54,6 +54,30 @@ fallback and no record of what failed.
 | partial | parcel found, geometry missing/unparseable | `valid`, geometry left alone | `valid` | `missing_geometry` / `geometry_error` |
 | auth | 401 / 403 | untouched | retried, attempt refunded | — (a bad key is a deployment fault, not a data fault; it shows up in `queue.last_error`) |
 
+## Message to the Gen2 registry
+
+One signed message per farmer, posted to the Partner API
+(`/partner/ingest_data?data_model=NRLAIS_LAND_UPDATE`) as a DCI-shaped envelope.
+The registry takes exactly one record per message and turns it into one change request:
+
+```json
+{
+  "signature": "<RS256 JWT over the message id and the SHA-256 of message>",
+  "header": {"message_id": "…", "sender_id": "nrlais-land-partner", "signature_algorithm": "RS256"},
+  "message": {"search_response": [{"data": {
+    "reg_type": "Farmer", "reg_record_type": "Farmer",
+    "reg_records": [{
+      "farmer_internal_record_id": "…", "section_id": "farmer_lands",
+      "rows": [{"internal_record_id": "…", "land_size": 18250.5, "nrlais_status": "valid"}]
+    }]
+  }}]}
+}
+```
+
+The earlier format (`header.signature` and `message.payload`) is refused by the registry.
+
+To test locally, `local/test_lands.sql` adds lands that match the mock's `TEST-*` parcels.
+
 ## Failure ledger
 
 `land_lookup_failure` is keyed on the **land record**, so every failure carries

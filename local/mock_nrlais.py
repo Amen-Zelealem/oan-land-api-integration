@@ -1,8 +1,8 @@
 """MOCK of the NRLAIS parcel API for the local stack. Every parcel here is invented.
 
 Answers GET /pub-api/v1/parcel-data the way spec V1.2 does, for the land ids of the
-local registry's demo farmers. Areas equal what the registry already holds, so a
-test run does not distort the demo data.
+local registry's demo farmers. The DEMO and HHD areas equal what the registry already
+holds, so a run does not distort the demo data. TEST-* are the lands of test_lands.sql.
 """
 import json
 import os
@@ -25,10 +25,19 @@ BY_UPID = {  # geometry in WGS84 degrees
     "DEMO-LAND-1": parcel("DEMO-LAND-1", 25000, "Annual Crop", square(37.75, 6.2, 0.00143, 0.00143)),
     # geometry in Adindan UTM 37N meters
     "HHD-LAND-1": parcel("HHD-LAND-1", 12500, "Grazing", square(361700, 685500, 111.8, 111.8)),
+    "TEST-UPID-01": parcel("TEST-UPID-01", 18250.5, "Annual Crop", square(37.754, 6.21, 0.00122, 0.00122)),
+    "TEST-MULTI-03": parcel("TEST-MULTI-03", 32000, "Forest", "MULTI" + square(362000, 686000, 120, 120).replace(
+        "))", ")), " + square(362300, 686000, 120, 146)[len("POLYGON"):] + ")").replace("((", "(((", 1)),
+    "TEST-NOGEOM-04": parcel("TEST-NOGEOM-04", 4100, "Wetland", None),
+    "TEST-SHARED-05": parcel("TEST-SHARED-05", 9600, "Grazing", square(37.757, 6.212, 0.00088, 0.00088)),
+    "TEST-RETRY-08": parcel("TEST-RETRY-08", 5500, "Residential", square(37.76, 6.215, 0.00067, 0.00067)),
 }
 BY_ADJUDICATION = {  # 404 as a UPID, found on the second request
     "DEMO-LAND-2": parcel("MOCK-UPID-2", 7500, "Perennial Crop", square(37.752, 6.2, 0.00078, 0.00078)),
+    "TEST-ADJ-02": parcel("MOCK-UPID-02", 6400, "Perennial Crop", square(37.755, 6.211, 0.00072, 0.00072)),
 }
+AMBIGUOUS = {"TEST-AMBIG-06"}  # 400 as an adjudication id
+FAILURES = {"TEST-RETRY-08": 3}  # 503 this many times, then answers
 IDENTIFIERS = {"upid": BY_UPID, "adjudication-id": BY_ADJUDICATION,
                "title-deed-no": {}, "national-id": {}}
 
@@ -44,7 +53,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(401, {"error": "Unauthorized"})
         if len(used) != 1 or set(query) - {used[0], "data-depth"}:
             return self.answer(400, {"error": "exactly one identifier must be supplied"})
-        found = IDENTIFIERS[used[0]].get(query[used[0]])
+        land_id = query[used[0]]
+        if FAILURES.get(land_id):
+            FAILURES[land_id] -= 1
+            return self.answer(503, {"error": "MOCK: unavailable"})
+        if used[0] == "adjudication-id" and land_id in AMBIGUOUS:
+            return self.answer(400, {"error": "Multiple parcels match adjudication id"})
+        found = IDENTIFIERS[used[0]].get(land_id)
         if found is None:
             return self.answer(404, {"error": f"MOCK: no parcel for {used[0]}"})
         self.answer(200, {"parcel": found})

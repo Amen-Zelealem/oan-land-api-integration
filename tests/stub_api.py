@@ -121,12 +121,20 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"response_header": {
                     "response_status": "ERROR", "response_error_code": code,
                     "response_error_message": message}})
-            payload = body["message"]["payload"]
-            if any(isinstance(row.get("land_size"), str) for row in payload["rows"]):
-                # the registry's own check (nrlais/message.py)
+            # the registry's own checks (ingestion_pipeline/nrlais_ingest.py)
+            try:
+                (response,) = body["message"]["search_response"]
+                (payload,) = response["data"]["reg_records"]
+                problem = None if body.get("signature") else "signature is missing"
+                assert response["data"]["reg_type"] == response["data"]["reg_record_type"] == "Farmer"
+            except (KeyError, TypeError, ValueError):
+                problem = "send one record in message.search_response[0].data.reg_records"
+            if not problem and any(isinstance(row.get("land_size"), str) for row in payload["rows"]):
+                problem = "land_size must be a number of at least 0"
+            if problem:
                 return self.send(200, {"response_header": {
                     "response_status": "ERROR", "response_error_code": "REQ-VAL-000",
-                    "response_error_message": "land_size must be a number of at least 0"}})
+                    "response_error_message": problem}})
             key = str(uuid.uuid4())
             REGISTRY["change_requests"][key] = {
                 "approval_status": REGISTRY["decision"] or "PENDING",

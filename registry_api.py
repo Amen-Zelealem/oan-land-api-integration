@@ -86,15 +86,18 @@ def signed_envelope(config, message):
         config.partner_signing_private_key_pem, algorithm="RS256",
         headers={"kid": config.partner_signing_kid},
     )
-    return {"header": {"message_id": message_id, "sender_id": config.partner_sender_id,
-                       "signature": signature, "signature_algorithm": "RS256"},
+    return {"signature": signature,
+            "header": {"message_id": message_id, "sender_id": config.partner_sender_id,
+                       "signature_algorithm": "RS256"},
             "message": message}
 
 
 def send_land_update(config, section_id, farmer_id, rows):
     """Post one farmer's land changes. Returns the change request id."""
-    message = {"payload": {"farmer_internal_record_id": farmer_id,
-                           "section_id": section_id, "rows": rows}}
+    # DCI-shaped: the registry takes exactly one record per message
+    record = {"farmer_internal_record_id": farmer_id, "section_id": section_id, "rows": rows}
+    message = {"search_response": [{"data": {
+        "reg_type": "Farmer", "reg_record_type": "Farmer", "reg_records": [record]}}]}
     payload = _payload(_request(
         "POST", f"{config.partner_api_url}/partner/ingest_data", timeout=120,
         params={"data_model": config.partner_data_model},

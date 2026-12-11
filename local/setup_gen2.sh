@@ -123,6 +123,15 @@ if not active:
 print(f"partner management: {partner} signs with {kid}")
 PY
 
+# The DCI message format, on top of the image the stack already has. Rebuilding it in full
+# needs database columns this stack's registry does not have yet.
+image=farmer-upstream-trial/partner-api:rc544-coss
+src=${FARMER_REGISTRY_SRC:-../farmer-registry}/farmer-extension/src/openg2p_registry_farmer_extension
+docker build -q -t "$image-dci" -f local/registry-partner-api.Dockerfile --build-arg BASE="$image" "$src" >/dev/null
+docker exec -i farmer-upstream-postgres psql -U postgres -d farmer_registry_db -q -v ON_ERROR_STOP=1 \
+    < "$src/meta_data/site-configuration/63_nrlais_ingestion.sql"
+echo "registry: NRLAIS messages are DCI-shaped"
+
 from_worker() { docker exec farmer-upstream-celery-worker printenv "REGISTRY_CELERY_WORKERS_AWE_$1"; }
 AWE_CALLBACK_SECRET_ID=$(from_worker CALLBACK_SECRET_ID); export AWE_CALLBACK_SECRET_ID
 AWE_CLIENT_ID=$(from_worker CLIENT_ID); export AWE_CLIENT_ID
